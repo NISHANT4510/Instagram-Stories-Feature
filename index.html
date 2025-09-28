@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>Simplified Instagram Stories</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, sans-serif;
+      background: #000;
+      color: white;
+      overflow: hidden;
+    }
+
+    /* Story list (horizontal) */
+    .story-list {
+      display: flex;
+      overflow-x: auto;
+      gap: 10px;
+      padding: 10px;
+      background: #111;
+      border-bottom: 1px solid #222;
+    }
+
+    .story-thumb {
+      width: 70px;
+      height: 100px;
+      border-radius: 10px;
+      object-fit: cover;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: border 0.3s;
+    }
+
+    .story-thumb:hover {
+      border-color: #ff0044;
+    }
+
+    /* Story viewer */
+    .story-viewer {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      display: none;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+    }
+
+    .story-viewer img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    /* Progress bar */
+    .progress-container {
+      position: absolute;
+      top: 10px;
+      left: 0;
+      width: 100%;
+      display: flex;
+      gap: 5px;
+      padding: 0 5px;
+      /* color: #ff0044; */
+      /* border-color:3px solid aqua; */
+    }
+
+    .progress {
+      flex: 1;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.3);
+      overflow: hidden;
+      border-radius: 2px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: white;
+      transition: width linear;
+    }
+
+    /* Tap zones */
+    .tap-zone {
+      position: absolute;
+      top: 0;
+      width: 50%;
+      height: 100%;
+    }
+
+    .left-zone { left: 0; }
+    .right-zone { right: 0; }
+
+    /* Loader */
+    .loader {
+      width: 40px;
+      height: 40px;
+      border: 4px solid rgba(255,255,255,0.3);
+      border-top: 4px solid white;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Story list -->
+  <div class="story-list" id="storyList"></div>
+
+  <!-- Story viewer -->
+  <div class="story-viewer" id="storyViewer">
+    <div class="progress-container" id="progressContainer"></div>
+    <div class="tap-zone left-zone" id="prevZone"></div>
+    <div class="tap-zone right-zone" id="nextZone"></div>
+    <div id="loader" class="loader"></div>
+    <img id="storyImage" style="display:none;" />
+  </div>
+
+  <script>
+    const storyList = document.getElementById("storyList");
+    const storyViewer = document.getElementById("storyViewer");
+    const storyImage = document.getElementById("storyImage");
+    const loader = document.getElementById("loader");
+    const progressContainer = document.getElementById("progressContainer");
+    const prevZone = document.getElementById("prevZone");
+    const nextZone = document.getElementById("nextZone");
+
+    let stories = [];
+    let currentIndex = 0;
+    let timer = null;
+
+    // Load stories
+    fetch("stories.json")
+      .then(res => res.json())
+      .then(data => {
+        stories = data;
+        renderStoryList();
+      });
+
+    function renderStoryList() {
+      storyList.innerHTML = "";
+      stories.forEach((story, idx) => {
+        const img = document.createElement("img");
+        img.src = story.image;
+        img.className = "story-thumb";
+        img.onclick = () => openStory(idx);
+        storyList.appendChild(img);
+      });
+    }
+
+    function openStory(index) {
+      currentIndex = index;
+      storyViewer.style.display = "flex";
+      renderProgress();
+      showStory();
+    }
+
+    function closeStory() {
+      storyViewer.style.display = "none";
+      storyImage.style.display = "none";
+      loader.style.display = "block";
+      clearTimeout(timer);
+    }
+
+    function showStory() {
+      clearTimeout(timer);
+      loader.style.display = "block";
+      storyImage.style.display = "none";
+
+      const story = stories[currentIndex];
+      const img = new Image();
+      img.src = story.image;
+
+      img.onload = () => {
+        loader.style.display = "none";
+        storyImage.src = story.image;
+        storyImage.style.display = "block";
+        startProgress();
+      };
+    }
+
+    function startProgress() {
+      const fills = document.querySelectorAll(".progress-fill");
+      fills.forEach((fill, idx) => {
+        fill.style.transition = "none";
+        fill.style.width = idx < currentIndex ? "100%" : "0%";
+      });
+
+      const currentFill = fills[currentIndex];
+      requestAnimationFrame(() => {
+        currentFill.style.transition = "width 5s linear";
+        currentFill.style.width = "100%";
+      });
+
+      timer = setTimeout(nextStory, 5000);
+    }
+
+    function renderProgress() {
+      progressContainer.innerHTML = "";
+      stories.forEach(() => {
+        const bar = document.createElement("div");
+        bar.className = "progress";
+        const fill = document.createElement("div");
+        fill.className = "progress-fill";
+        bar.appendChild(fill);
+        progressContainer.appendChild(bar);
+      });
+    }
+
+    function nextStory() {
+      if (currentIndex < stories.length - 1) {
+        currentIndex++;
+        showStory();
+      } else {
+        closeStory();
+      }
+    }
+
+    function prevStory() {
+      if (currentIndex > 0) {
+        currentIndex--;
+        showStory();
+      }
+    }
+
+    nextZone.addEventListener("click", nextStory);
+    prevZone.addEventListener("click", prevStory);
+  </script>
+
+</body>
+</html>
